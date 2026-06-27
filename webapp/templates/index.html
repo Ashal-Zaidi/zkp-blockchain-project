@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zero-Knowledge Proof Lab</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="scanline-overlay"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-glyph">◈</span>
+    <div class="brand-text">
+      <div class="brand-title">Zero-Knowledge Proof Lab</div>
+      <div class="brand-sub">Commit → Challenge → Verify, without ever revealing the secret</div>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="q1" role="tab">
+    <span class="tab-index">01</span> Tornado Pool
+  </button>
+  <button class="tab" data-tab="q2p1" role="tab">
+    <span class="tab-index">02</span> PIN Proof
+  </button>
+  <button class="tab" data-tab="q2p2" role="tab">
+    <span class="tab-index">03</span> Merkle Anonymity
+  </button>
+</nav>
+
+<main class="panels">
+
+  <!-- ============================== Q1: TORNADO POOL ============================== -->
+  <section class="panel active" id="panel-q1">
+    <div class="panel-grid">
+
+      <div class="col col-controls">
+        <div class="card">
+          <h2>Deposit</h2>
+          <p class="hint">Commit a secret to the pool. Leave the secret blank to generate a random one — that's how a real wallet would do it.</p>
+          <label>Label / name</label>
+          <input type="text" id="q1-dep-label" placeholder="Alice" value="Alice">
+          <label>Secret (optional)</label>
+          <input type="text" id="q1-dep-secret" placeholder="leave blank to auto-generate">
+          <button class="btn btn-primary" id="q1-btn-deposit">Deposit into pool</button>
+        </div>
+
+        <div class="card">
+          <h2>Withdraw</h2>
+          <p class="hint">Prove you know a secret matching a stored commitment — without sending the secret to anyone but this form.</p>
+          <label>Your label / name</label>
+          <input type="text" id="q1-wd-label" placeholder="Alice">
+          <label>Secret</label>
+          <input type="text" id="q1-wd-secret" placeholder="paste your secret">
+          <label>Leaf index</label>
+          <input type="number" id="q1-wd-index" placeholder="0" min="0">
+          <button class="btn btn-primary" id="q1-btn-withdraw">Withdraw with proof</button>
+        </div>
+
+        <div class="card">
+          <h2>Challenge–response rounds</h2>
+          <p class="hint">Run the interactive-style commit/challenge/response protocol using a known secret.</p>
+          <label>Secret</label>
+          <input type="text" id="q1-cr-secret" placeholder="paste a secret you deposited with">
+          <label>Rounds</label>
+          <input type="number" id="q1-cr-rounds" value="20" min="1" max="200">
+          <button class="btn" id="q1-btn-cr">Run rounds</button>
+        </div>
+
+        <div class="card attack-card">
+          <h2>Attack simulations</h2>
+          <p class="hint">See the system reject a cheater in real time.</p>
+          <button class="btn btn-danger" id="q1-atk-guess">Guess a random secret</button>
+          <button class="btn btn-danger" id="q1-atk-replay">Replay a spent secret</button>
+          <button class="btn btn-danger" id="q1-atk-mismatch">Right secret, wrong index</button>
+        </div>
+
+        <button class="btn btn-ghost" id="q1-btn-reset">Reset pool</button>
+      </div>
+
+      <div class="col col-state">
+        <div class="card">
+          <h2>Pool state <span class="badge" id="q1-root-badge">root: —</span></h2>
+          <div class="table-wrap">
+            <table id="q1-deposits-table">
+              <thead><tr><th>#</th><th>Label</th><th>Commitment</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="stat-row">
+            <div class="stat"><span class="stat-num" id="q1-spent-count">0</span><span class="stat-label">nullifiers spent</span></div>
+            <div class="stat"><span class="stat-num" id="q1-deposit-count">0</span><span class="stat-label">deposits in pool</span></div>
+          </div>
+        </div>
+
+        <div class="card log-card">
+          <h2>Activity log</h2>
+          <div class="log" id="q1-log"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== Q2 PART 1: PIN PROOF ============================== -->
+  <section class="panel" id="panel-q2p1">
+    <div class="panel-grid">
+      <div class="col col-controls">
+        <div class="card">
+          <h2>Set the PIN</h2>
+          <p class="hint">This PIN lives only in the server session — only its hash (commitment) is ever shown below.</p>
+          <label>4-digit PIN (optional)</label>
+          <input type="text" id="q2p1-pin" placeholder="leave blank for random" maxlength="4">
+          <button class="btn btn-primary" id="q2p1-btn-set">Set PIN</button>
+          <button class="btn btn-ghost" id="q2p1-btn-reveal">Reveal PIN (debug only)</button>
+          <div class="reveal-box" id="q2p1-reveal" style="display:none;"></div>
+        </div>
+
+        <div class="card">
+          <h2>Run the proof protocol</h2>
+          <p class="hint">An honest prover (who knows the PIN) vs a cheating prover (who doesn't), run side by side.</p>
+          <label>Rounds</label>
+          <input type="number" id="q2p1-rounds" value="100" min="1" max="1000">
+          <button class="btn btn-primary" id="q2p1-btn-run">Run experiment</button>
+        </div>
+
+        <div class="card explain-card">
+          <h2>What does the verifier learn?</h2>
+          <p>Nothing about the PIN's digits — only one bit per round: <em>"the prover answered this round's challenge correctly."</em> After enough rounds, the verifier is statistically certain the prover knows the PIN, without ever seeing it.</p>
+        </div>
+      </div>
+
+      <div class="col col-state">
+        <div class="card">
+          <h2>Public commitment</h2>
+          <div class="commitment-display" id="q2p1-commitment">—</div>
+        </div>
+
+        <div class="card">
+          <h2>Results</h2>
+          <div class="result-grid">
+            <div class="result-box honest">
+              <div class="result-label">Honest prover</div>
+              <div class="result-value" id="q2p1-honest-rate">—</div>
+            </div>
+            <div class="result-box cheat">
+              <div class="result-label">Cheating prover</div>
+              <div class="result-value" id="q2p1-cheat-rate">—</div>
+            </div>
+          </div>
+          <div class="theory-line" id="q2p1-theory"></div>
+        </div>
+
+        <div class="card log-card">
+          <h2>Sample rounds (first 10)</h2>
+          <div class="table-wrap">
+            <table id="q2p1-table">
+              <thead><tr><th>#</th><th>Honest ch.</th><th>Honest OK</th><th>Cheat ch.</th><th>Cheat guess</th><th>Cheat OK</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== Q2 PART 2: MERKLE ANONYMITY ============================== -->
+  <section class="panel" id="panel-q2p2">
+    <div class="panel-grid">
+      <div class="col col-controls">
+        <div class="card">
+          <h2>Deposit tree</h2>
+          <p class="hint">10 deposits, fixed for this session. Rebuild to regenerate with new random coins.</p>
+          <button class="btn" id="q2p2-btn-rebuild">Rebuild tree</button>
+        </div>
+
+        <div class="card">
+          <h2>Verify a leaf</h2>
+          <p class="hint">Prove membership for a specific leaf — notice the verifier never needs to know its index.</p>
+          <label>Leaf index (0–9)</label>
+          <input type="number" id="q2p2-leaf-index" value="0" min="0" max="9">
+          <button class="btn btn-primary" id="q2p2-btn-verify">Verify membership</button>
+        </div>
+
+        <div class="card attack-card">
+          <h2>Negative test</h2>
+          <p class="hint">Try to fake membership with an unrelated string, reusing a real proof.</p>
+          <label>Fake leaf value</label>
+          <input type="text" id="q2p2-fake-leaf" placeholder="not-a-real-deposit" value="not-a-real-deposit">
+          <button class="btn btn-danger" id="q2p2-btn-forge">Attempt forged verification</button>
+        </div>
+
+        <div class="card explain-card">
+          <h2>Anonymity set</h2>
+          <p>With 10 deposits sharing one root, a withdrawal could plausibly belong to <strong>any of the 10</strong> depositors. Anonymity set size = number of deposits under the root.</p>
+        </div>
+      </div>
+
+      <div class="col col-state">
+        <div class="card">
+          <h2>Tree root</h2>
+          <div class="commitment-display" id="q2p2-root">—</div>
+        </div>
+
+        <div class="card">
+          <h2>Leaves</h2>
+          <div class="table-wrap">
+            <table id="q2p2-leaves-table">
+              <thead><tr><th>#</th><th>Leaf (coin)</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card log-card">
+          <h2>Verification log</h2>
+          <div class="log" id="q2p2-log"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
